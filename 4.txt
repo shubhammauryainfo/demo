@@ -1,0 +1,180 @@
+SDN PRACTICAL NO. 4 - INTER-VLAN ROUTING IN GNS3
+================================================
+Aim: Implement Inter-VLAN Routing using Router-on-a-Stick.
+
+TOPOLOGY / CONNECTIONS
+---------------------
+R1 GigabitEthernet0/0  <---->  IOU1 Ethernet0/0
+IOU1 Ethernet0/3       <---->  IOU2 Ethernet0/0
+IOU1 Ethernet0/1       <---->  PC1
+IOU1 Ethernet0/2       <---->  PC2
+IOU2 Ethernet0/1       <---->  PC3
+
+IP ADDRESSING
+-------------
+PC1 : 192.168.5.5/24       Gateway: 192.168.5.1     VLAN 5 (IT)
+PC2 : 192.168.10.10/24     Gateway: 192.168.10.1    VLAN 10 (SALES)
+PC3 : 192.168.5.10/24      Gateway: 192.168.5.1     VLAN 5 (IT)
+
+IMPORTANT
+---------
+Run each section on the named device's own console.
+Do NOT paste Cisco switch/router commands into a VPCS console.
+If "switchport trunk encapsulation dot1q" is rejected as invalid,
+skip only that command; then enter "switchport mode trunk".
+
+================================================
+1. PC1 CONFIGURATION (VPCS CONSOLE)
+================================================
+ip 192.168.5.5/24 192.168.5.1
+show ip
+
+================================================
+2. PC2 CONFIGURATION (VPCS CONSOLE)
+================================================
+ip 192.168.10.10/24 192.168.10.1
+show ip
+
+================================================
+3. PC3 CONFIGURATION (VPCS CONSOLE)
+================================================
+ip 192.168.5.10/24 192.168.5.1
+show ip
+
+================================================
+4. IOU1 - LAYER 2 SWITCH 1 CONFIGURATION
+================================================
+enable
+configure terminal
+hostname IOU1
+vlan 5
+name IT
+exit
+vlan 10
+name SALES
+exit
+interface Ethernet0/1
+switchport mode access
+switchport access vlan 5
+no shutdown
+exit
+interface Ethernet0/2
+switchport mode access
+switchport access vlan 10
+no shutdown
+exit
+interface Ethernet0/3
+switchport trunk encapsulation dot1q
+switchport mode trunk
+no shutdown
+exit
+interface Ethernet0/0
+switchport trunk encapsulation dot1q
+switchport mode trunk
+no shutdown
+exit
+end
+write memory
+
+================================================
+5. IOU2 - LAYER 2 SWITCH 2 CONFIGURATION
+================================================
+enable
+configure terminal
+hostname IOU2
+vlan 5
+name IT
+exit
+interface Ethernet0/1
+switchport mode access
+switchport access vlan 5
+no shutdown
+exit
+interface Ethernet0/0
+switchport trunk encapsulation dot1q
+switchport mode trunk
+no shutdown
+exit
+end
+write memory
+
+================================================
+6. R1 - CISCO 7200 ROUTER CONFIGURATION
+================================================
+enable
+configure terminal
+hostname R1
+interface GigabitEthernet0/0
+no shutdown
+exit
+interface GigabitEthernet0/0.5
+encapsulation dot1Q 5
+ip address 192.168.5.1 255.255.255.0
+no shutdown
+exit
+interface GigabitEthernet0/0.10
+encapsulation dot1Q 10
+ip address 192.168.10.1 255.255.255.0
+no shutdown
+exit
+end
+write memory
+
+================================================
+7. TEST PING FROM PC1
+================================================
+ping 192.168.5.1
+ping 192.168.10.10
+ping 192.168.5.10
+
+================================================
+8. TEST PING FROM PC2
+================================================
+ping 192.168.10.1
+ping 192.168.5.5
+ping 192.168.5.10
+
+================================================
+9. TEST PING FROM PC3
+================================================
+ping 192.168.5.1
+ping 192.168.5.5
+ping 192.168.10.10
+
+================================================
+10. VERIFICATION COMMANDS - IOU1 AND IOU2
+================================================
+enable
+show vlan brief
+show interfaces trunk
+show running-config
+
+================================================
+11. VERIFICATION COMMANDS - R1
+================================================
+enable
+show ip interface brief
+show running-config
+show ip route
+
+EXPECTED RESULT
+---------------
+PC1, PC2 and PC3 should be able to ping their gateways.
+PC1 (VLAN 5) should ping PC2 (VLAN 10) through router R1.
+PC3 (VLAN 5) should communicate with PC1 and PC2.
+Router subinterfaces Gi0/0.5 and Gi0/0.10 should show up/up
+when the physical link and switch trunk are operational.
+
+TROUBLESHOOTING
+---------------
+1. Check physical links and ensure all devices are started.
+2. On R1, check: show ip interface brief
+3. On both switches, check: show vlan brief
+4. On both switches, check: show interfaces trunk
+5. Confirm that the switch port connected to R1 is IOU1 Ethernet0/0.
+6. Confirm that IOU1 Ethernet0/3 connects to IOU2 Ethernet0/0.
+7. Confirm PC IP addresses and default gateways.
+8. If the router interface name differs, use the actual connected GigabitEthernet
+   interface in place of GigabitEthernet0/0.
+
+END OF PRACTICAL

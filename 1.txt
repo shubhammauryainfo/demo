@@ -1,0 +1,466 @@
+PRACTICAL NO. 1 - IMPLEMENT IP SLA
+COMPLETE GNS3 STEP-BY-STEP COMMANDS (Cisco 7200)
+
+IMPORTANT - READ BEFORE PASTING
+1. This practical uses 3 routers: R1 (Branch), ISP1 (R2), ISP2 (R3).
+2. The original PDF uses Serial0/0/0 and Serial0/0/1. Your R1 previously showed Serial1/0 and Serial1/1, so this guide uses:
+      R1 Serial1/0 = ISP1 link
+      R1 Serial1/1 = ISP2 link
+3. ISP1 and ISP2 interface names below are ASSUMED to be Serial1/0 (towards R1) and Serial1/1 (towards the other ISP). Before pasting, open each router console and run:
+      show ip interface brief
+   If your router shows different serial names, replace the interface names in the commands with the actual names.
+4. Use clock rate 128000 ONLY on the DCE side of a serial cable. Check with:
+      show controllers serial 1/0
+   (Change 1/0 to the interface you are checking.) If output says DCE, configure clock rate under that interface. If it says DTE, do not configure clock rate there.
+5. IOS images are not included in GNS3. All 3 Cisco 7200 routers must already start successfully.
+6. The two ISP Loopback0 addresses are both 209.165.200.254/32 in the supplied lab. This duplication is intentional in the practical.
+
+------------------------------------------------------------
+PART A - CREATE TOPOLOGY IN GNS3
+------------------------------------------------------------
+
+1. Open GNS3.
+2. Select File > New blank project.
+3. Project name: Practical1_IP_SLA
+4. Add 3 Cisco 7200 routers.
+5. Rename them:
+      R1
+      ISP1
+      ISP2
+6. Make sure each router has at least 2 serial interfaces. If needed, power off router, add a serial adapter such as PA-4T+, then start it again.
+7. Connect using the Serial cable:
+      R1 Serial1/0  <----> ISP1 Serial1/0
+      R1 Serial1/1  <----> ISP2 Serial1/0
+      ISP1 Serial1/1 <----> ISP2 Serial1/1
+8. Start all routers.
+9. Open each console and run:
+      enable
+      show ip interface brief
+   Confirm actual interface names before continuing.
+
+Topology:
+                       ISP1 (R2)
+                 Lo0: 209.165.200.254/32
+                 Lo1: 209.165.201.30/32
+                       |
+                       | Serial link
+                       |
+R1 (Branch) ---------- ISP1
+Lo0: 192.168.1.1/24
+
+R1 Serial1/0: 209.165.201.2/30  <-> ISP1 Serial1/0: 209.165.201.1/30
+R1 Serial1/1: 209.165.202.130/30 <-> ISP2 Serial1/0: 209.165.202.129/30
+ISP1 Serial1/1: 209.165.200.225/30 <-> ISP2 Serial1/1: 209.165.200.226/30
+ISP2 Lo1: 209.165.202.158/32
+
+------------------------------------------------------------
+PART B - CONFIGURE ROUTER R1 (BRANCH)
+------------------------------------------------------------
+
+Open R1 console. Paste these commands:
+
+enable
+configure terminal
+hostname R1
+no ip domain-lookup
+
+interface Loopback0
+ description R1 LAN
+ ip address 192.168.1.1 255.255.255.0
+ no shutdown
+ exit
+
+interface Serial1/0
+ description R1-to-ISP1
+ ip address 209.165.201.2 255.255.255.252
+ bandwidth 128
+ no shutdown
+ exit
+
+interface Serial1/1
+ description R1-to-ISP2
+ ip address 209.165.202.130 255.255.255.252
+ bandwidth 128
+ no shutdown
+ exit
+
+! Initial default route through preferred ISP1
+ip route 0.0.0.0 0.0.0.0 209.165.201.1
+
+end
+write memory
+
+NOTE: If Serial1/0 or Serial1/1 is not the interface name shown on your R1, use your actual interface names.
+
+------------------------------------------------------------
+PART C - CONFIGURE ROUTER ISP1 (R2)
+------------------------------------------------------------
+
+Open ISP1 console. Paste these commands.
+Assumed interface mapping:
+Serial1/0 = R1 link
+Serial1/1 = ISP2 link
+
+enable
+configure terminal
+hostname ISP1
+no ip domain-lookup
+
+interface Loopback0
+ description Simulated Internet Web Server
+ ip address 209.165.200.254 255.255.255.255
+ no shutdown
+ exit
+
+interface Loopback1
+ description ISP1 DNS Server
+ ip address 209.165.201.30 255.255.255.255
+ no shutdown
+ exit
+
+interface Serial1/0
+ description ISP1-to-R1
+ ip address 209.165.201.1 255.255.255.252
+ bandwidth 128
+ no shutdown
+ exit
+
+interface Serial1/1
+ description ISP1-to-ISP2
+ ip address 209.165.200.225 255.255.255.252
+ bandwidth 128
+ no shutdown
+ exit
+
+router eigrp 1
+ network 209.165.200.224 0.0.0.3
+ network 209.165.201.0 0.0.0.31
+ no auto-summary
+ exit
+
+ip route 192.168.1.0 255.255.255.0 209.165.201.2
+
+end
+write memory
+
+------------------------------------------------------------
+PART D - CONFIGURE ROUTER ISP2 (R3)
+------------------------------------------------------------
+
+Open ISP2 console. Paste these commands.
+Assumed interface mapping:
+Serial1/0 = R1 link
+Serial1/1 = ISP1 link
+
+enable
+configure terminal
+hostname ISP2
+no ip domain-lookup
+
+interface Loopback0
+ description Simulated Internet Web Server
+ ip address 209.165.200.254 255.255.255.255
+ no shutdown
+ exit
+
+interface Loopback1
+ description ISP2 DNS Server
+ ip address 209.165.202.158 255.255.255.255
+ no shutdown
+ exit
+
+interface Serial1/0
+ description ISP2-to-R1
+ ip address 209.165.202.129 255.255.255.252
+ bandwidth 128
+ no shutdown
+ exit
+
+interface Serial1/1
+ description ISP2-to-ISP1
+ ip address 209.165.200.226 255.255.255.252
+ bandwidth 128
+ no shutdown
+ exit
+
+router eigrp 1
+ network 209.165.200.224 0.0.0.3
+ network 209.165.202.128 0.0.0.31
+ no auto-summary
+ exit
+
+ip route 192.168.1.0 255.255.255.0 209.165.202.130
+
+end
+write memory
+
+------------------------------------------------------------
+PART E - SERIAL CLOCK RATE (ONLY DCE SIDE)
+------------------------------------------------------------
+
+On each router, check the serial cable end:
+enable
+show controllers serial 1/0
+show controllers serial 1/1
+
+If the output for an interface says DCE, configure this under that interface:
+configure terminal
+interface Serial1/0
+ clock rate 128000
+ no shutdown
+end
+write memory
+
+IMPORTANT:
+- Use the actual interface name.
+- Configure clock rate only on DCE end.
+- Do NOT configure clock rate on both ends of the same serial cable.
+- If both ends show DTE, check the cable/connection in GNS3.
+
+------------------------------------------------------------
+PART F - VERIFY INTERFACES AND EIGRP
+------------------------------------------------------------
+
+On ALL THREE routers:
+enable
+show ip interface brief
+show interfaces description
+
+On ISP1 and ISP2:
+show ip eigrp neighbors
+show ip route
+
+ISP1 and ISP2 should form an EIGRP neighbor relationship over 209.165.200.224/30.
+If interfaces are down/down or up/down, check cable, interface names, no shutdown and DCE clock rate.
+
+------------------------------------------------------------
+PART G - TEST CONNECTIVITY FROM R1
+------------------------------------------------------------
+
+On R1:
+enable
+ping 209.165.201.1
+ping 209.165.202.129
+ping 209.165.200.225
+ping 209.165.200.226
+ping 209.165.201.30 source 192.168.1.1
+ping 209.165.202.158 source 192.168.1.1
+ping 209.165.200.254 source 192.168.1.1
+
+All destination tests should succeed before configuring/testing IP SLA.
+If a ping fails, do not continue until the routing/interface problem is fixed.
+
+Check current path:
+traceroute 209.165.200.254 source 192.168.1.1
+
+------------------------------------------------------------
+PART H - CONFIGURE IP SLA PROBE 11 (ISP1 DNS)
+------------------------------------------------------------
+
+On R1:
+configure terminal
+ip sla 11
+ icmp-echo 209.165.201.30
+ frequency 10
+ exit
+ip sla schedule 11 life forever start-time now
+end
+
+Verify:
+show ip sla configuration 11
+show ip sla statistics
+
+------------------------------------------------------------
+PART I - CONFIGURE IP SLA PROBE 22 (ISP2 DNS)
+------------------------------------------------------------
+
+On R1:
+configure terminal
+ip sla 22
+ icmp-echo 209.165.202.158
+ frequency 10
+ exit
+ip sla schedule 22 life forever start-time now
+end
+
+Verify:
+show ip sla configuration 22
+show ip sla statistics
+
+Wait 10-20 seconds for probes to run.
+
+------------------------------------------------------------
+PART J - CONFIGURE TRACKING AND FLOATING STATIC ROUTES
+------------------------------------------------------------
+
+On R1:
+configure terminal
+
+! Remove the initial default route
+no ip route 0.0.0.0 0.0.0.0 209.165.201.1
+
+! Track ISP1 DNS reachability
+track 1 ip sla 11 reachability
+ delay down 10 up 1
+ exit
+
+! Track ISP2 DNS reachability
+track 2 ip sla 22 reachability
+ delay down 10 up 1
+ exit
+
+! Preferred route through ISP1 (administrative distance 2)
+ip route 0.0.0.0 0.0.0.0 209.165.201.1 2 track 1
+
+! Backup route through ISP2 (administrative distance 3)
+ip route 0.0.0.0 0.0.0.0 209.165.202.129 3 track 2
+
+end
+write memory
+
+Enable routing debug on R1:
+debug ip routing
+
+Verify on R1:
+show track
+show ip sla statistics
+show ip route
+
+Expected when both probes are UP:
+Default route via ISP1 209.165.201.1 with [2/0].
+
+------------------------------------------------------------
+PART K - FAILOVER TEST (DISABLE ISP1 DNS)
+------------------------------------------------------------
+
+Step 1: On ISP1, disable Loopback1:
+enable
+configure terminal
+interface Loopback1
+ shutdown
+end
+
+Step 2: Wait 10-15 seconds.
+
+Step 3: On R1, check:
+show track
+show ip sla statistics
+show ip route
+traceroute 209.165.200.254 source 192.168.1.1
+
+EXPECTED RESULT:
+- Track 1 changes from Up to Down.
+- IP SLA 11 shows timeout/failures.
+- Default route changes to ISP2 next-hop 209.165.202.129.
+- Route should show administrative distance 3: [3/0].
+
+------------------------------------------------------------
+PART L - RESTORE ISP1 AND VERIFY PRIMARY ROUTE
+------------------------------------------------------------
+
+On ISP1:
+enable
+configure terminal
+interface Loopback1
+ no shutdown
+end
+
+Wait 10-15 seconds.
+
+On R1:
+show track
+show ip sla statistics
+show ip route
+traceroute 209.165.200.254 source 192.168.1.1
+
+EXPECTED RESULT:
+- Track 1 changes from Down to Up.
+- IP SLA 11 latest return code becomes OK.
+- Default route returns to ISP1 209.165.201.1.
+- Route should show administrative distance 2: [2/0].
+
+Stop routing debug on R1:
+undebug all
+
+Save configurations on all routers:
+write memory
+
+------------------------------------------------------------
+PART M - IMPORTANT SHOW / VERIFICATION COMMANDS
+------------------------------------------------------------
+
+R1:
+show ip interface brief
+show interfaces description
+show ip route
+show ip route static
+show ip sla configuration 11
+show ip sla configuration 22
+show ip sla statistics
+show track
+show running-config
+show controllers serial 1/0
+show controllers serial 1/1
+traceroute 209.165.200.254 source 192.168.1.1
+
+ISP1:
+show ip interface brief
+show interfaces description
+show ip eigrp neighbors
+show ip route
+show running-config
+show controllers serial 1/0
+show controllers serial 1/1
+
+ISP2:
+show ip interface brief
+show interfaces description
+show ip eigrp neighbors
+show ip route
+show running-config
+show controllers serial 1/0
+show controllers serial 1/1
+
+------------------------------------------------------------
+COMMON ERRORS AND FIXES
+------------------------------------------------------------
+
+1. %Invalid input detected
+   - Check whether you are in the correct mode.
+   - Use enable, then configure terminal for configuration commands.
+   - Your IOS may not support a command if IP SLA commands are unavailable.
+
+2. Interface name does not exist
+   - Run show ip interface brief.
+   - Replace Serial1/0 or Serial1/1 with the exact serial interface name shown.
+
+3. Interface is administratively down
+   - Enter configure terminal.
+   - Enter the interface.
+   - Type no shutdown.
+
+4. Serial link stays down/down or up/down
+   - Check GNS3 cable connections.
+   - Check both interface IP addresses and /30 subnet.
+   - Check DCE end using show controllers serial.
+   - Configure clock rate 128000 only on the DCE end.
+
+5. ISP1 and ISP2 do not become EIGRP neighbors
+   - Check their link IPs:
+       ISP1 = 209.165.200.225/30
+       ISP2 = 209.165.200.226/30
+   - Check EIGRP AS number is 1 on both.
+   - Check network 209.165.200.224 0.0.0.3 is present on both.
+   - Check interfaces are up/up.
+
+6. R1 cannot ping ISP DNS addresses
+   - Check ISP static return routes to 192.168.1.0/24.
+   - Check R1 default route and serial interfaces.
+   - Check ISP1/ISP2 Loopback1 is up.
+
+7. Track remains Down
+   - First test the matching DNS ping from R1.
+   - Check show ip sla statistics.
+   - Wait at least 10-20 seconds after restoring the interface.
+
+END OF PRACTICAL 1

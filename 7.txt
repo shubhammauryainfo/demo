@@ -1,0 +1,332 @@
+SDN PRACTICAL 7 - IMPLEMENTING BGP COMMUNITIES
+COMMANDS IN TEXT FORMAT
+Source: Practical 7 (34-page PDF)
+
+IMPORTANT:
+1. Run commands on the correct router (R1, R2, or R3).
+2. Commands beginning with "show" are EXEC/verification commands.
+3. "conf t" enters configuration mode.
+4. The PDF contains three exercises: eBGP IPv4, MP-BGP, and BGP Path Manipulation.
+5. Interface names can differ by GNS3 router template. Check with: show ip interface brief
+6. The PDF screenshots contain some small/unclear interface setup text. The filtering commands below are transcribed from the readable pages 19-22.
+
+============================================================
+PART 1 - eBGP FOR IPv4
+============================================================
+
+[ R1 - BGP configuration ]
+enable
+configure terminal
+router bgp 1000
+bgp router-id 1.1.1.1
+neighbor 10.1.2.2 remote-as 500
+neighbor 10.1.3.130 remote-as 300
+neighbor 10.1.3.3 remote-as 300
+network 192.168.1.0 mask 255.255.255.224
+network 192.168.1.64 mask 255.255.255.192
+end
+write memory
+
+[ R2 - BGP configuration ]
+enable
+configure terminal
+router bgp 500
+bgp router-id 2.2.2.2
+neighbor 10.1.2.1 remote-as 1000
+neighbor 10.2.3.3 remote-as 300
+network 192.168.2.0 mask 255.255.255.224
+network 192.168.2.64 mask 255.255.255.192
+end
+write memory
+
+[ R3 - BGP configuration ]
+enable
+configure terminal
+router bgp 300
+bgp router-id 3.3.3.3
+neighbor 10.1.3.1 remote-as 1000
+neighbor 10.1.3.129 remote-as 1000
+neighbor 10.2.3.2 remote-as 500
+network 192.168.3.0 mask 255.255.255.224
+network 192.168.3.64 mask 255.255.255.192
+end
+write memory
+
+[ Verify eBGP ]
+show ip interface brief
+show ip route
+show ip bgp summary
+show ip bgp
+show ip bgp neighbors
+show running-config | section bgp
+show ip route bgp
+
+NOTE:
+The PDF shows R3 IPv4 neighbors being activated under address-family IPv4 unicast.
+If using that BGP style, enter on R3:
+configure terminal
+router bgp 300
+address-family ipv4
+neighbor 10.1.3.1 activate
+neighbor 10.1.3.129 activate
+end
+
+============================================================
+PART 2 - MP-BGP (IPv4 AND IPv6)
+============================================================
+
+[ Core BGP configuration - R1 ]
+enable
+configure terminal
+router bgp 6500
+bgp router-id 1.1.1.1
+no bgp default ipv4-unicast
+neighbor 10.1.2.2 remote-as 500
+neighbor 10.1.3.130 remote-as 300
+neighbor 2001:db8:acad:1012::2 remote-as 500
+neighbor 2001:db8:acad:1013::3 remote-as 300
+address-family ipv4 unicast
+neighbor 10.1.2.2 activate
+neighbor 10.1.3.130 activate
+exit-address-family
+address-family ipv6 unicast
+neighbor 2001:db8:acad:1012::2 activate
+neighbor 2001:db8:acad:1013::3 activate
+exit-address-family
+end
+write memory
+
+[ IPv4 address family - R1 ]
+configure terminal
+router bgp 6500
+address-family ipv4 unicast
+network 192.168.1.0 mask 255.255.255.224
+network 192.168.1.64 mask 255.255.255.192
+neighbor 10.1.2.2 activate
+neighbor 10.1.3.130 activate
+end
+
+[ IPv6 address family - R1 ]
+configure terminal
+router bgp 6500
+address-family ipv6 unicast
+network 2001:db8:acad:2000::/64
+network 2001:db8:acad:2001::/64
+neighbor 2001:db8:acad:1012::2 activate
+neighbor 2001:db8:acad:1013::3 activate
+end
+
+[ R2 - MP-BGP core ]
+enable
+configure terminal
+router bgp 500
+bgp router-id 2.2.2.2
+no bgp default ipv4-unicast
+neighbor 10.1.2.1 remote-as 6500
+neighbor 10.2.3.3 remote-as 300
+neighbor 2001:db8:acad:1012::1 remote-as 6500
+neighbor 2001:db8:acad:1023::3 remote-as 300
+address-family ipv4 unicast
+neighbor 10.1.2.1 activate
+neighbor 10.2.3.3 activate
+network 192.168.2.0 mask 255.255.255.224
+network 192.168.2.64 mask 255.255.255.192
+exit-address-family
+address-family ipv6 unicast
+neighbor 2001:db8:acad:1012::1 activate
+neighbor 2001:db8:acad:1023::3 activate
+network 2001:db8:acad:2000::/64
+network 2001:db8:acad:2001::/64
+exit-address-family
+end
+write memory
+
+[ R3 - MP-BGP core ]
+enable
+configure terminal
+router bgp 300
+bgp router-id 3.3.3.3
+no bgp default ipv4-unicast
+neighbor 10.1.3.1 remote-as 6500
+neighbor 10.2.3.2 remote-as 500
+neighbor 2001:db8:acad:1013::1 remote-as 6500
+neighbor 2001:db8:acad:1023::2 remote-as 500
+address-family ipv4 unicast
+neighbor 10.1.3.1 activate
+neighbor 10.2.3.2 activate
+network 192.168.3.0 mask 255.255.255.224
+network 192.168.3.64 mask 255.255.255.192
+exit-address-family
+address-family ipv6 unicast
+neighbor 2001:db8:acad:1013::1 activate
+neighbor 2001:db8:acad:1023::2 activate
+network 2001:db8:acad:3000::/64
+network 2001:db8:acad:3001::/64
+exit-address-family
+end
+write memory
+
+[ MP-BGP verification ]
+show bgp summary
+show bgp ipv4 unicast summary
+show bgp ipv6 unicast summary
+show bgp ipv4 unicast
+show bgp ipv6 unicast
+show ipv6 route
+show ip route bgp
+show running-config | section bgp
+
+============================================================
+PART 3 - BGP PATH MANIPULATION
+============================================================
+
+STEP 1 - ACL-BASED ROUTE FILTERING
+
+[ On R1 - check routes received from ASN 300 ]
+show bgp ipv4 unicast | i 300
+show bgp ipv4 unicast | begin 192.168.3
+
+[ On R3 - create ACL ALLOWED_TO_R1 ]
+enable
+configure terminal
+ip access-list extended ALLOWED_TO_R1
+permit ip 192.168.3.0 0.0.0.31 255.255.255.224 0.0.0.0
+permit ip 192.168.3.64 0.0.0.63 255.255.255.192 0.0.0.0
+exit
+
+[ On R3 - apply ACL outbound to R1 IPv4 neighbors ]
+router bgp 300
+address-family ipv4 unicast
+neighbor 10.1.3.1 distribute-list ALLOWED_TO_R1 out
+neighbor 10.1.3.129 distribute-list ALLOWED_TO_R1 out
+end
+
+[ On R3 - refresh outbound BGP updates ]
+clear bgp ipv4 unicast 6500 out
+
+[ On R1 - verify ]
+show bgp ipv4 unicast | i 300
+
+STEP 2 - PREFIX-LIST-BASED ROUTE FILTERING
+
+[ On R1 - create prefix list for ASN 500 ]
+configure terminal
+ip prefix-list ALLOWED_FROM_R2 seq 5 permit 192.168.2.0/24 le 27
+exit
+
+[ On R1 - apply prefix list inbound from R2 ]
+router bgp 6500
+address-family ipv4 unicast
+neighbor 10.1.2.2 prefix-list ALLOWED_FROM_R2 in
+end
+
+[ On R1 - refresh inbound routes from R2 ]
+clear bgp ipv4 unicast 500 in
+
+[ On R1 - verify ]
+show bgp ipv4 unicast | i 500
+
+STEP 3 - AS-PATH ACL FILTERING
+
+[ On R2 - inspect routes ]
+show bgp ipv4 unicast | begin Network
+
+[ On R1 - create AS-PATH ACL ]
+configure terminal
+ip as-path access-list 1 permit ^$
+exit
+
+[ On R1 - apply AS-PATH ACL outbound to R2 ]
+router bgp 6500
+address-family ipv4 unicast
+neighbor 10.1.2.2 filter-list 1 out
+end
+
+[ On R1 - refresh outbound routes to R2 ]
+clear bgp ipv4 unicast 500 out
+
+[ On R2 - verify ]
+show bgp ipv4 unicast | i 6500
+
+STEP 4 - IPv6 PREFIX-LIST-BASED ROUTE FILTERING
+
+[ On R1 - inspect IPv6 routes received from R2 ]
+show bgp ipv6 unicast neighbors 2001:db8:acad:1012::2 routes
+
+[ On R1 - create IPv6 prefix list ]
+configure terminal
+ipv6 prefix-list IPV6_ALLOWED_FROM_R2 seq 5 permit 2001:DB8:ACAD:2000::/64
+ipv6 prefix-list IPV6_ALLOWED_FROM_R2 seq 10 permit 2001:DB8:ACAD:2001::/64
+exit
+
+[ On R1 - apply IPv6 prefix list inbound from R2 ]
+router bgp 6500
+address-family ipv6
+neighbor 2001:db8:acad:1012::2 prefix-list IPV6_ALLOWED_FROM_R2 in
+end
+
+[ On R1 - refresh IPv6 routes from R2 ]
+clear bgp ipv6 unicast 500 in
+
+[ On R1 - verify ]
+show bgp ipv6 unicast neighbors 2001:db8:acad:1012::2 routes
+
+STEP 5 - BGP PATH ATTRIBUTE MANIPULATION (LOCAL PREFERENCE)
+
+[ On R1 - create prefix list for ASN 300 networks ]
+configure terminal
+ip prefix-list PREFERRED_IPV4_PATH seq 5 permit 192.168.3.0/24 le 27
+exit
+
+[ On R1 - create route-map and set local preference 250 ]
+route-map USE_THIS_PATH_FOR_IPV4 permit 10
+match ip address prefix-list PREFERRED_IPV4_PATH
+set local-preference 250
+exit
+
+[ On R1 - apply route-map inbound from R3 ]
+router bgp 6500
+address-family ipv4 unicast
+neighbor 10.1.3.130 route-map USE_THIS_PATH_FOR_IPV4 in
+end
+
+[ On R1 - refresh routes from R3 ]
+clear bgp ipv4 unicast 300 in
+
+[ On R1 - verify next hop and local preference ]
+show ip route bgp
+show bgp ipv4 unicast
+show bgp ipv4 unicast | begin Network
+
+============================================================
+USEFUL VERIFICATION / SAVE COMMANDS
+============================================================
+
+show ip interface brief
+show ipv6 interface brief
+show ip route
+show ipv6 route
+show ip bgp summary
+show bgp summary
+show bgp ipv4 unicast
+show bgp ipv6 unicast
+show bgp ipv4 unicast neighbors
+show running-config
+show running-config | section router bgp
+show access-lists
+show ip prefix-list
+show ipv6 prefix-list
+show route-map
+show ip protocols
+copy running-config startup-config
+write memory
+
+============================================================
+IMPORTANT NOTES ABOUT THE SOURCE PDF
+============================================================
+
+- The PDF has three exercises: eBGP IPv4, MP-BGP, and BGP Path Manipulation.
+- Pages 19-22 contain the route-filtering and route-map commands transcribed above.
+- Some early interface configuration screenshots (pages 1-18) are small/blurred. Verify the exact interface numbering and IP addressing against your GNS3 topology before pasting interface commands.
+- The MP-BGP base neighbor/IP details should match the actual topology configured in your lab. If your router image uses different interface names or if your topology has different neighbor IPs, adjust those values accordingly.
+- Do not paste all router sections into one router. Run each section only on the named router.

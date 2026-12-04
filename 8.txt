@@ -1,0 +1,381 @@
+PRACTICAL 8: IMPLEMENTATION OF IPSEC SITE-TO-SITE VPNs
+GRE over IPsec | GNS3 / Cisco IOS command sheet
+
+IMPORTANT
+1. Create the topology exactly as in the PDF (pages 1-5).
+2. The PDF uses FastEthernet interfaces. If your router has different interface names,
+   replace FastEthernet0/0 and FastEthernet0/1 with your actual interface names.
+3. Enter each router section on the matching router only.
+4. PC commands are entered in the VPCS console, not in the router.
+5. The PDF's written ISAKMP parameters specify Diffie-Hellman group 14 and SHA-256,
+   but its screenshots show "group 1" and "hash sha". This command sheet follows
+   the written parameters where possible: group 14 and hash sha. If your IOS
+   image does not support "hash sha", use "hash sha" on BOTH R1 and R3.
+6. Save each router configuration with "end" then "write memory".
+
+============================================================
+1. ROUTER R1 - BASE NETWORK CONFIGURATION
+============================================================
+
+enable
+configure terminal
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface fastethernet 0/0
+description Connection to R2
+ip address 64.100.0.2 255.255.255.252
+no shutdown
+exit
+interface fastethernet 0/1
+description Connection to D1
+ip address 10.10.0.1 255.255.255.252
+no shutdown
+exit
+router ospf 123
+router-id 1.1.1.1
+auto-cost reference-bandwidth 1000
+network 10.10.0.0 0.0.0.3 area 0
+default-information originate
+exit
+ip route 0.0.0.0 0.0.0.0 64.100.0.1
+end
+write memory
+
+============================================================
+2. ROUTER R2 - ISP / INTERNET ROUTER CONFIGURATION
+============================================================
+
+enable
+configure terminal
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface fastethernet 0/0
+description Connection to R1
+ip address 64.100.0.1 255.255.255.252
+no shutdown
+exit
+interface fastethernet 0/1
+description Connection to R3
+ip address 64.100.1.1 255.255.255.252
+no shutdown
+exit
+interface loopback 0
+description Internet simulated address
+ip address 209.165.200.225 255.255.255.224
+exit
+ip route 0.0.0.0 0.0.0.0 Loopback0
+ip route 10.10.0.0 255.255.252.0 64.100.0.2
+ip route 10.10.4.0 255.255.252.0 64.100.1.2
+ip route 10.10.16.0 255.255.248.0 64.100.1.2
+end
+write memory
+
+============================================================
+3. ROUTER R3 - BASE NETWORK CONFIGURATION
+============================================================
+
+enable
+configure terminal
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface fastethernet 0/0
+description Connection to R2
+ip address 64.100.1.2 255.255.255.252
+no shutdown
+exit
+interface fastethernet 0/1
+description Connection to D2
+ip address 10.10.4.1 255.255.255.252
+no shutdown
+exit
+ip route 0.0.0.0 0.0.0.0 64.100.1.1
+router ospf 123
+router-id 3.3.3.1
+auto-cost reference-bandwidth 1000
+network 10.10.4.0 0.0.0.3 area 0
+default-information originate
+exit
+end
+write memory
+
+============================================================
+4. ROUTER D1 - LEFT SITE CONFIGURATION
+============================================================
+
+enable
+configure terminal
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface fastethernet 0/0
+description Connection to R1
+ip address 10.10.0.2 255.255.255.252
+no shutdown
+exit
+interface fastethernet 0/1
+description Connection to PC1
+ip address 10.10.1.1 255.255.255.0
+no shutdown
+exit
+interface loopback 2
+description Loopback to simulate an OSPF network
+ip address 10.10.2.1 255.255.255.0
+ip ospf network point-to-point
+exit
+interface loopback 3
+description Loopback to simulate an OSPF network
+ip address 10.10.3.1 255.255.255.0
+ip ospf network point-to-point
+exit
+router ospf 123
+router-id 1.1.1.2
+auto-cost reference-bandwidth 1000
+network 10.10.0.0 0.0.3.255 area 0
+exit
+end
+write memory
+
+============================================================
+5. ROUTER D2 - RIGHT SITE CONFIGURATION
+============================================================
+
+enable
+configure terminal
+no ip domain lookup
+line console 0
+logging synchronous
+exec-timeout 0 0
+exit
+interface fastethernet 0/0
+description Connection to R3
+ip address 10.10.4.2 255.255.255.252
+no shutdown
+exit
+interface fastethernet 0/1
+description Connection to PC2
+ip address 10.10.5.1 255.255.255.0
+no shutdown
+exit
+interface loopback 16
+description Loopback to simulate an OSPF network
+ip address 10.10.16.1 255.255.255.0
+ip ospf network point-to-point
+exit
+interface loopback 17
+description Loopback to simulate an OSPF network
+ip address 10.10.17.1 255.255.255.0
+ip ospf network point-to-point
+exit
+interface loopback 18
+description Loopback to simulate an OSPF network
+ip address 10.10.18.1 255.255.255.0
+ip ospf network point-to-point
+exit
+interface loopback 19
+description Loopback to simulate an OSPF network
+ip address 10.10.19.1 255.255.255.0
+ip ospf network point-to-point
+exit
+interface loopback 20
+description Loopback to simulate an OSPF network
+ip address 10.10.20.1 255.255.255.0
+ip ospf network point-to-point
+exit
+interface loopback 21
+description Loopback to simulate an OSPF network
+ip address 10.10.21.1 255.255.255.0
+ip ospf network point-to-point
+exit
+interface loopback 22
+description Loopback to simulate an OSPF network
+ip address 10.10.22.1 255.255.255.0
+ip ospf network point-to-point
+exit
+interface loopback 23
+description Loopback to simulate an OSPF network
+ip address 10.10.23.1 255.255.255.0
+ip ospf network point-to-point
+exit
+router ospf 123
+router-id 3.3.3.2
+auto-cost reference-bandwidth 1000
+network 10.10.4.0 0.0.1.255 area 0
+network 10.10.4.0 0.0.1.255 area 0
+network 10.10.16.0 0.0.7.255 area 0
+exit
+end
+write memory
+
+============================================================
+6. PC1 - VPCS COMMANDS
+============================================================
+
+ip 10.10.1.10/24 10.10.1.1
+show ip
+
+============================================================
+7. PC2 - VPCS COMMANDS
+============================================================
+
+ip 10.10.5.10/24 10.10.5.1
+show ip
+
+============================================================
+8. BASIC CONNECTIVITY TESTS
+============================================================
+
+On PC1:
+ping 10.10.1.1
+ping 10.10.0.1
+ping 10.10.16.1
+ping 209.165.200.225
+
+On R1:
+show ip route ospf
+
+On R3:
+show ip route ospf
+
+============================================================
+9. R1 - GRE OVER IPSEC USING CRYPTO MAP
+============================================================
+
+enable
+configure terminal
+crypto isakmp policy 10
+encryption aes 256
+hash sha
+authentication pre-share
+group 14
+lifetime 3600
+exit
+crypto isakmp key cisco123 address 64.100.1.2
+crypto ipsec transform-set GRE-VPN esp-aes 256 esp-sha-hmac
+mode transport
+exit
+ip access-list extended GRE-VPN-ACL
+permit gre host 64.100.0.2 host 64.100.1.2
+exit
+crypto map GRE-CMAP 10 ipsec-isakmp
+match address GRE-VPN-ACL
+set transform-set GRE-VPN
+set peer 64.100.1.2
+exit
+interface fastethernet 0/0
+crypto map GRE-CMAP
+exit
+interface tunnel 1
+bandwidth 4000
+ip address 172.16.1.1 255.255.255.252
+ip mtu 1400
+tunnel source 64.100.0.2
+tunnel destination 64.100.1.2
+exit
+end
+write memory
+
+============================================================
+10. R3 - GRE OVER IPSEC USING IPSEC PROFILE
+============================================================
+
+enable
+configure terminal
+crypto isakmp policy 10
+encryption aes 256
+hash sha
+authentication pre-share
+group 14
+lifetime 3600
+exit
+crypto isakmp key cisco123 address 64.100.0.2
+crypto ipsec transform-set GRE-VPN esp-aes 256 esp-sha-hmac
+mode transport
+exit
+crypto ipsec profile GRE-PROFILE
+set transform-set GRE-VPN
+exit
+interface tunnel 1
+bandwidth 4000
+ip address 172.16.1.2 255.255.255.252
+ip mtu 1400
+tunnel source 64.100.1.2
+tunnel destination 64.100.0.2
+tunnel protection ipsec profile GRE-PROFILE
+exit
+end
+write memory
+
+============================================================
+11. ENABLE OSPF ON THE GRE TUNNEL
+============================================================
+
+On R1:
+enable
+configure terminal
+router ospf 123
+network 172.16.1.0 0.0.0.3 area 0
+end
+write memory
+
+On R3:
+enable
+configure terminal
+router ospf 123
+network 172.16.1.0 0.0.0.3 area 0
+end
+write memory
+
+============================================================
+12. VERIFY THE GRE OVER IPSEC VPN
+============================================================
+
+On R1:
+ping 10.10.16.1 source 10.10.0.1
+show crypto ipsec sa | include encrypt | decrypt
+show interfaces tunnel 1
+show crypto session
+show ip ospf interface brief
+show ip ospf neighbor
+show ip route ospf
+
+On R3:
+show interfaces tunnel 1
+show crypto session
+show ip ospf interface brief
+show ip ospf neighbor
+show ip route ospf
+
+On D1:
+traceroute 10.10.16.1
+
+On R1:
+show ip route 172.16.0.0
+
+On R3:
+show ip route 172.16.0.0
+
+From D1:
+traceroute 10.10.16.1
+
+On R1:
+show crypto ipsec sa | include encrypt | decrypt
+
+============================================================
+13. SAVE CONFIGURATION ON ALL ROUTERS
+============================================================
+
+end
+write memory
+
+END OF PRACTICAL 8

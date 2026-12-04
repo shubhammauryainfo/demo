@@ -1,0 +1,135 @@
+PRACTICAL 3 - VTP COMPLETE COMMANDS
+===================================
+
+IMPORTANT:
+Run these commands after installing and adding Cisco Layer 2 switches in GNS3.
+Check actual interface names first. If Ethernet1/0 or Ethernet1/1 do not exist,
+replace them with the interface names shown by your switch.
+
+--------------------------------------------------
+1. BOBCAT - VTP SERVER
+--------------------------------------------------
+
+enable
+configure terminal
+hostname Bobcat
+vtp domain MSCCS
+vtp password MSCCS123
+vtp mode server
+
+vlan 10
+name Tigers
+exit
+
+vlan 20
+name Lions
+exit
+
+vlan 30
+name Panthers
+exit
+
+interface ethernet 1/0
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+
+vtp pruning
+end
+write memory
+
+show vlan brief
+show vtp status
+show interfaces trunk
+
+
+--------------------------------------------------
+2. TIGER - VTP TRANSPARENT
+--------------------------------------------------
+
+enable
+configure terminal
+hostname Tiger
+vtp domain MSCCS
+vtp password MSCCS123
+vtp mode transparent
+
+interface ethernet 1/0
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+
+interface ethernet 1/1
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+
+end
+write memory
+
+show vlan brief
+show vtp status
+show interfaces trunk
+
+
+--------------------------------------------------
+3. PANTHER - VTP CLIENT
+--------------------------------------------------
+
+enable
+configure terminal
+hostname Panther
+vtp domain MSCCS
+vtp password MSCCS123
+vtp mode client
+
+interface ethernet 1/0
+switchport mode trunk
+switchport trunk allowed vlan 10,20,30
+no shutdown
+exit
+
+end
+write memory
+
+show vlan brief
+show vtp status
+show interfaces trunk
+
+
+--------------------------------------------------
+4. FINAL VERIFICATION - RUN ON EACH SWITCH
+--------------------------------------------------
+
+enable
+show vlan brief
+show vtp status
+show vtp password
+show interfaces trunk
+show running-config
+
+
+--------------------------------------------------
+5. EXPECTED RESULT
+--------------------------------------------------
+
+Bobcat  = VTP Server
+Tiger   = VTP Transparent
+Panther = VTP Client
+
+VTP Domain   = MSCCS
+VTP Password = MSCCS123
+
+VLAN 10 = Tigers
+VLAN 20 = Lions
+VLAN 30 = Panthers
+
+NOTE:
+If the interface names differ, use:
+show ip interface brief
+show interfaces status
+
+Use the actual available interface names in the configuration commands.

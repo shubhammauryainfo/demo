@@ -1,0 +1,426 @@
+PRACTICAL 6 - OSPF IMPLEMENTATION
+GNS3 / CISCO IOS COMMANDS
+============================================================
+
+IMPORTANT BEFORE STARTING
+1. Create the topology shown in your Practical 6 PDF.
+2. Start all routers and open each router console.
+3. Enter commands in the correct router console only.
+4. If your router uses different interface names, replace the interface name
+   (for example Serial1/0 with Serial0/0) according to:
+   show ip interface brief
+   show ipv6 interface brief
+5. On a serial DCE side only, if required, configure:
+   clock rate 64000
+6. Save each router configuration with: write memory
+7. Do not paste all four experiments into one router. Each section is separate.
+
+============================================================
+EXPERIMENT 1 - SINGLE AREA OSPFv2 (3 ROUTERS + 3 PCs)
+============================================================
+
+TOPOLOGY / ADDRESS PLAN
+PC1 -- R1 Fa0/0: 192.168.1.50/24
+R1 Serial1/0: 10.1.1.1/24
+R2 Serial1/0: 10.1.1.2/24
+R2 Serial1/1: 11.1.1.1/24
+R3 Serial1/1: 11.1.1.2/24
+R2 Fa0/0: 192.168.2.50/24
+R3 Fa0/0: 192.168.3.50/24
+
+PC1 IP: 192.168.1.1/24  Gateway: 192.168.1.50
+PC2 IP: 192.168.2.1/24  Gateway: 192.168.2.50
+PC3 IP: 192.168.3.1/24  Gateway: 192.168.3.50
+
+----- PC1 console -----
+ip 192.168.1.1 255.255.255.0 192.168.1.50
+show ip
+
+----- PC2 console -----
+ip 192.168.2.1 255.255.255.0 192.168.2.50
+show ip
+
+----- PC3 console -----
+ip 192.168.3.1 255.255.255.0 192.168.3.50
+show ip
+
+----- R1 console -----
+enable
+configure terminal
+hostname R1
+interface fastethernet0/0
+ip address 192.168.1.50 255.255.255.0
+no shutdown
+exit
+interface serial1/0
+ip address 10.1.1.1 255.255.255.0
+no shutdown
+exit
+router ospf 1
+network 192.168.1.0 0.0.0.255 area 0
+network 10.1.1.0 0.0.0.255 area 0
+end
+write memory
+
+----- R2 console -----
+enable
+configure terminal
+hostname R2
+interface fastethernet0/0
+ip address 192.168.2.50 255.255.255.0
+no shutdown
+exit
+interface serial1/0
+ip address 10.1.1.2 255.255.255.0
+no shutdown
+exit
+interface serial1/1
+ip address 11.1.1.1 255.255.255.0
+no shutdown
+exit
+router ospf 1
+network 192.168.2.0 0.0.0.255 area 0
+network 10.1.1.0 0.0.0.255 area 0
+network 11.1.1.0 0.0.0.255 area 0
+end
+write memory
+
+----- R3 console -----
+enable
+configure terminal
+hostname R3
+interface fastethernet0/0
+ip address 192.168.3.50 255.255.255.0
+no shutdown
+exit
+interface serial1/1
+ip address 11.1.1.2 255.255.255.0
+no shutdown
+exit
+router ospf 1
+network 192.168.3.0 0.0.0.255 area 0
+network 11.1.1.0 0.0.0.255 area 0
+end
+write memory
+
+----- EXPERIMENT 1 VERIFICATION (run on routers) -----
+show ip interface brief
+show ip protocols
+show ip ospf neighbor
+show ip route
+
+----- EXPERIMENT 1 PING TESTS (run on VPCS) -----
+PC1:
+ping 192.168.1.50
+ping 192.168.2.1
+ping 192.168.3.1
+
+PC2:
+ping 192.168.2.50
+ping 192.168.1.1
+ping 192.168.3.1
+
+PC3:
+ping 192.168.3.50
+ping 192.168.1.1
+ping 192.168.2.1
+
+
+============================================================
+EXPERIMENT 2 - MULTI-AREA OSPFv2 (4 ROUTERS)
+============================================================
+
+TOPOLOGY / ADDRESS PLAN
+R1 Fa0/0: 192.168.12.1/24  <--> R2 Fa0/0: 192.168.12.2/24 (AREA 0)
+R1 Fa0/1: 192.168.13.1/24  <--> R3 Fa0/1: 192.168.13.3/24 (AREA 1)
+R2 Fa0/1: 192.168.24.2/24  <--> R4 Fa0/1: 192.168.24.4/24 (AREA 2)
+Loopbacks: R1=1.1.1.1, R2=2.2.2.2, R3=3.3.3.3, R4=4.4.4.4
+
+----- R1 console -----
+enable
+configure terminal
+hostname R1
+interface fastethernet0/0
+ip address 192.168.12.1 255.255.255.0
+no shutdown
+exit
+interface fastethernet0/1
+ip address 192.168.13.1 255.255.255.0
+no shutdown
+exit
+interface loopback0
+ip address 1.1.1.1 255.255.255.255
+exit
+router ospf 1
+network 192.168.12.0 0.0.0.255 area 0
+network 192.168.13.0 0.0.0.255 area 1
+network 1.1.1.1 0.0.0.0 area 0
+end
+write memory
+
+----- R2 console -----
+enable
+configure terminal
+hostname R2
+interface fastethernet0/0
+ip address 192.168.12.2 255.255.255.0
+no shutdown
+exit
+interface fastethernet0/1
+ip address 192.168.24.2 255.255.255.0
+no shutdown
+exit
+interface loopback0
+ip address 2.2.2.2 255.255.255.255
+exit
+router ospf 1
+network 192.168.12.0 0.0.0.255 area 0
+network 192.168.24.0 0.0.0.255 area 2
+network 2.2.2.2 0.0.0.0 area 0
+end
+write memory
+
+----- R3 console -----
+enable
+configure terminal
+hostname R3
+interface fastethernet0/1
+ip address 192.168.13.3 255.255.255.0
+no shutdown
+exit
+interface loopback0
+ip address 3.3.3.3 255.255.255.255
+exit
+router ospf 1
+network 192.168.13.0 0.0.0.255 area 1
+network 3.3.3.3 0.0.0.0 area 1
+end
+write memory
+
+----- R4 console -----
+enable
+configure terminal
+hostname R4
+interface fastethernet0/1
+ip address 192.168.24.4 255.255.255.0
+no shutdown
+exit
+interface loopback0
+ip address 4.4.4.4 255.255.255.255
+exit
+router ospf 1
+network 192.168.24.0 0.0.0.255 area 2
+network 4.4.4.4 0.0.0.0 area 2
+end
+write memory
+
+----- EXPERIMENT 2 VERIFICATION (run on all routers) -----
+show ip interface brief
+show ip protocols
+show ip ospf neighbor
+show ip route ospf
+show ip route
+
+----- EXPERIMENT 2 PING TESTS (run from router CLI) -----
+ping 1.1.1.1
+ping 2.2.2.2
+ping 3.3.3.3
+ping 4.4.4.4
+
+
+============================================================
+EXPERIMENT 3 - OSPFv2 ROUTE SUMMARIZATION
+============================================================
+
+USE THE SAME 4-ROUTER TOPOLOGY AND BASE CONFIGURATION AS EXPERIMENT 2.
+
+----- R3 console: configure loopbacks -----
+enable
+configure terminal
+interface loopback1
+ip address 172.17.0.1 255.255.255.255
+exit
+interface loopback2
+ip address 172.17.1.1 255.255.255.255
+exit
+interface loopback3
+ip address 172.17.2.1 255.255.255.255
+exit
+interface loopback4
+ip address 172.17.3.1 255.255.255.255
+exit
+interface loopback5
+ip address 172.17.4.1 255.255.255.255
+exit
+router ospf 1
+network 172.17.0.0 0.0.255.255 area 1
+end
+write memory
+
+----- R2 console: check individual routes BEFORE summarization -----
+enable
+show ip route
+
+----- R1 console: configure summarization on ABR -----
+enable
+configure terminal
+router ospf 1
+area 1 range 172.17.0.0 255.255.252.0
+end
+write memory
+
+----- R2 console: check routes AFTER summarization -----
+enable
+show ip route
+show ip route ospf
+
+----- PING TESTS (from R4 or another router) -----
+ping 172.17.0.1
+ping 172.17.1.1
+ping 172.17.2.1
+ping 172.17.3.1
+ping 172.17.4.1
+
+NOTE: The PDF demonstrates route summarization. It does not provide a
+separate route-filtering command sequence.
+
+
+============================================================
+EXPERIMENT 4 - MULTI-AREA OSPFv3 (IPv6)
+============================================================
+
+TOPOLOGY FROM PDF PAGE 20
+R1 Serial0/0 <--> R2 Serial0/0 (AREA 0)
+R2 Serial0/1 <--> R3 Serial0/1 (AREA 0)
+R1 Loopback0-3 are in AREA 1.
+R2 Loopback8 is in AREA 0.
+R3 Loopback4-7 are in AREA 2.
+
+IPv6 ADDRESS PLAN
+R1 S0/0: 2001:DB8:ACAD:12::1/64
+R2 S0/0: 2001:DB8:ACAD:12::2/64
+R2 S0/1: 2001:DB8:ACAD:23::2/64
+R3 S0/1: 2001:DB8:ACAD:23::3/64
+R2 Lo8: 2001:DB8:ACAD:8::1/64
+
+R1 Lo0: 2001:DB8:ACAD::1/64
+R1 Lo1: 2001:DB8:ACAD:1::1/64
+R1 Lo2: 2001:DB8:ACAD:2::1/64
+R1 Lo3: 2001:DB8:ACAD:3::1/64
+
+R3 Lo4: 2001:DB8:ACAD:4::1/64
+R3 Lo5: 2001:DB8:ACAD:5::1/64
+R3 Lo6: 2001:DB8:ACAD:6::1/64
+R3 Lo7: 2001:DB8:ACAD:7::1/64
+
+----- R1 console -----
+enable
+configure terminal
+hostname R1
+ipv6 unicast-routing
+interface serial0/0
+ipv6 address 2001:DB8:ACAD:12::1/64
+no shutdown
+ipv6 ospf 1 area 0
+exit
+interface loopback0
+ipv6 address 2001:DB8:ACAD::1/64
+ipv6 ospf 1 area 1
+ipv6 ospf network point-to-point
+exit
+interface loopback1
+ipv6 address 2001:DB8:ACAD:1::1/64
+ipv6 ospf 1 area 1
+ipv6 ospf network point-to-point
+exit
+interface loopback2
+ipv6 address 2001:DB8:ACAD:2::1/64
+ipv6 ospf 1 area 1
+ipv6 ospf network point-to-point
+exit
+interface loopback3
+ipv6 address 2001:DB8:ACAD:3::1/64
+ipv6 ospf 1 area 1
+ipv6 ospf network point-to-point
+exit
+ipv6 router ospf 1
+router-id 1.1.1.1
+end
+write memory
+
+----- R2 console -----
+enable
+configure terminal
+hostname R2
+ipv6 unicast-routing
+interface serial0/0
+ipv6 address 2001:DB8:ACAD:12::2/64
+no shutdown
+ipv6 ospf 1 area 0
+exit
+interface serial0/1
+ipv6 address 2001:DB8:ACAD:23::2/64
+no shutdown
+ipv6 ospf 1 area 0
+exit
+interface loopback8
+ipv6 address 2001:DB8:ACAD:8::1/64
+ipv6 ospf 1 area 0
+ipv6 ospf network point-to-point
+exit
+ipv6 router ospf 1
+router-id 2.2.2.2
+end
+write memory
+
+----- R3 console -----
+enable
+configure terminal
+hostname R3
+ipv6 unicast-routing
+interface serial0/1
+ipv6 address 2001:DB8:ACAD:23::3/64
+no shutdown
+ipv6 ospf 1 area 0
+exit
+interface loopback4
+ipv6 address 2001:DB8:ACAD:4::1/64
+ipv6 ospf 1 area 2
+ipv6 ospf network point-to-point
+exit
+interface loopback5
+ipv6 address 2001:DB8:ACAD:5::1/64
+ipv6 ospf 1 area 2
+ipv6 ospf network point-to-point
+exit
+interface loopback6
+ipv6 address 2001:DB8:ACAD:6::1/64
+ipv6 ospf 1 area 2
+ipv6 ospf network point-to-point
+exit
+interface loopback7
+ipv6 address 2001:DB8:ACAD:7::1/64
+ipv6 ospf 1 area 2
+ipv6 ospf network point-to-point
+exit
+ipv6 router ospf 1
+router-id 3.3.3.3
+end
+write memory
+
+----- EXPERIMENT 4 VERIFICATION (run on routers) -----
+show ipv6 interface brief
+show ipv6 protocols
+show ipv6 ospf
+show ipv6 ospf neighbor
+show ipv6 route ospf
+show ipv6 ospf database
+
+NOTE ABOUT OSPFv3:
+If your IOS rejects "ipv6 ospf 1 area X" or "ipv6 ospf network
+point-to-point", your IOS may use a different OSPFv3 syntax or may not
+support that feature. Check the IOS version and interface names.
+
+============================================================
+END OF PRACTICAL 6 COMMANDS
+============================================================
